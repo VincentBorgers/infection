@@ -272,15 +272,19 @@ final class PhpUnitAdapter implements SyntaxErrorAware, TestFramework, TestFrame
     #[Override]
     public function getVersion(): string
     {
-        return $this->version ??= $this->versionParser->parse(
-            $this->shellCommandRunner->mustRun(
-                $this->commandLineBuilder->build(
-                    $this->testFrameworkExecutable,
-                    [],
-                    ['--version'],
-                ),
-            ),
-        );
+        if ($this->version !== null) {
+            return $this->version;
+        }
+
+        try {
+            $this->version = $this->versionParser->parse($this->getVersionOutput());
+        } catch (SymfonyProcessRuntimeException $exception) {
+            $this->logger->logVersionDetectionFailure($exception);
+
+            $this->version = TestFramework::UNKNOWN_VERSION;
+        }
+
+        return $this->version;
     }
 
     #[Override]
@@ -436,5 +440,19 @@ final class PhpUnitAdapter implements SyntaxErrorAware, TestFramework, TestFrame
         }
 
         return $versions[$testFrameworkVersion];
+    }
+
+    /**
+     * @throws SymfonyProcessRuntimeException
+     */
+    private function getVersionOutput(): string
+    {
+        return $this->shellCommandRunner->mustRun(
+            $this->commandLineBuilder->build(
+                $this->testFrameworkExecutable,
+                [],
+                ['--version'],
+            ),
+        );
     }
 }
